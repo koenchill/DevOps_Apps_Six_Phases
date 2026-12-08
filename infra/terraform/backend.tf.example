@@ -1,0 +1,12 @@
+# Copy to backend.tf and replace placeholders before deploying staging or production.
+# Never store production Terraform state on a local workstation or in Git.
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE-WITH-YOUR-TFSTATE-BUCKET"
+    key          = "ops-status/prod/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    kms_key_id   = "arn:aws:kms:us-east-1:123456789012:key/REPLACE-WITH-KMS-KEY-ID"
+    use_lockfile = true
+  }
+}

@@ -1,0 +1,61 @@
+[Unit]
+Description=Ops Status API service
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=opsstatus
+Group=opsstatus
+WorkingDirectory=/opt/ops-status
+Environment=OPS_BIND=127.0.0.1
+Environment=OPS_PORT=8080
+Environment=OPS_REQUIRED_CONFIG=/etc/ops-status/runtime.conf
+Environment=OPS_SHUTDOWN_DRAIN_SECONDS=3
+Environment=OPS_SHUTDOWN_TIMEOUT_SECONDS=10
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/ops-status/runtime.env
+ExecStart=/usr/bin/python3 -m app.main
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Resource bounds
+MemoryMax=256M
+CPUQuota=50%
+TasksMax=128
+LimitNOFILE=4096
+
+# Systemd sandboxing
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+RemoveIPC=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

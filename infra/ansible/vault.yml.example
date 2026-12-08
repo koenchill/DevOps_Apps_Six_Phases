@@ -1,0 +1,8 @@
+postgres_password: REPLACE_WITH_RANDOM_ALPHANUMERIC_PASSWORD
+# Lab: ghcr.io/OWNER/devops-ops-status-lab@sha256:<digest>
+# Production: <account>.dkr.ecr.<region>.amazonaws.com/ops-status@sha256:<digest>
+ops_image: ghcr.io/owner/devops-ops-status-lab@sha256:REPLACE
+compose_sha256: REPLACE_WITH_OFFICIAL_X86_64_CHECKSUM
+# Bearer token (>=24 characters) protecting POST /checks. Optional in the lab;
+# mandatory when ops_environment_override is staging or prod.
+ops_api_token: ""

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: Lab dashboards
+    type: file
+    options:
+      path: /var/lib/ops-dashboards

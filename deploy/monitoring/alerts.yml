@@ -1,0 +1,62 @@
+groups:
+  - name: ops-status
+    rules:
+      - alert: OpsApiUnavailable
+        expr: up{job="ops-status"} == 0 or absent(up{job="ops-status"})
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: Ops Status API is unavailable to Prometheus
+          description: Prometheus cannot scrape ops-status or no targets are discovered for 30s.
+          runbook_url: docs/runbooks.md#opsapiunavailable
+
+      - alert: OpsApiHighErrorRate
+        expr: |
+          (
+            sum(rate(ops_http_requests_total{code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(ops_http_requests_total[5m])), 1e-6)
+          ) > 0.05
+          and sum(rate(ops_http_requests_total[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Ops Status API 5xx error rate exceeds 5%
+          description: More than 5% of HTTP requests returned 5xx over the last 5 minutes.
+          runbook_url: docs/runbooks.md#opsapihigherrorrate
+
+      - alert: OpsApiHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(ops_http_request_duration_seconds_bucket[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Ops Status API p95 latency exceeds 500ms
+          description: 95th percentile HTTP request duration has exceeded 0.5s for 5 minutes.
+          runbook_url: docs/runbooks.md#opsapihighlatencyp95
+
+      - alert: OpsApiDatabaseErrors
+        expr: sum(rate(ops_db_errors_total[5m])) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Ops Status API is experiencing PostgreSQL errors
+          description: Non-zero database error rate detected across readiness or check endpoints.
+          runbook_url: docs/runbooks.md#opsapidatabaseerrors
+
+      - alert: OpsApiSaturated
+        expr: max(ops_in_flight_requests) >= 48
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Ops Status API is near its concurrency limit
+          description: A pod has held 48 or more in-flight requests (75% of the default 64 cap) for 5 minutes; further load returns 503.
+          runbook_url: docs/runbooks.md#opsapisaturated

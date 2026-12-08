@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ops-status
+description: Ops Status API production-ready Helm chart
+type: application
+version: 0.3.0
+appVersion: "1.1.0"

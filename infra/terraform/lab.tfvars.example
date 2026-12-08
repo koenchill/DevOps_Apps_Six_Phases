@@ -1,0 +1,14 @@
+region           = "us-east-1"
+environment      = "lab"
+owner            = "devops-lab"
+ami_id           = "ami-0123456789abcdef0"
+enable_public_ip = true
+enable_ssh       = true
+key_name         = "your-existing-lab-key"
+operator_cidr    = "192.0.2.10/32"
+# Add your corporate NAT/proxy CIDR or GHCR/GitHub IP ranges if pulling images over the internet.
+https_egress_cidrs = []
+# The public lab reaches AWS APIs over the internet; skip paid interface endpoints.
+enable_interface_endpoints = false
+enable_ecr_pull            = false
+log_retention_days         = 30

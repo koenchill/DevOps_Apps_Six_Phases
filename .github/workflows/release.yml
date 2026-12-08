@@ -1,0 +1,89 @@
+name: Release container
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Run pre-release checks
+        run: |
+          bash scripts/check.sh
+          bash scripts/integration.sh
+      # Build once into the runner's Docker engine with a GitHub Actions layer cache, scan
+      # that exact image, then push from the same cache so the published layers are the
+      # scanned layers (the Dockerfile's apt upgrade would otherwise differ per build).
+      - name: Build candidate image for vulnerability gate
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ops-status:release-candidate
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=release
+          cache-to: type=gha,mode=max,scope=release
+      - name: Gate release on Trivy container scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ops-status:release-candidate
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Compute lowercase image name (GHCR rejects uppercase owners)
+        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push immutable image with SBOM and provenance
+        id: build_push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          build-args: |
+            APP_VERSION=${{ github.ref_name }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=release
+          sbom: true
+          provenance: mode=max
+      - name: Generate GitHub artifact provenance attestation
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.build_push.outputs.digest }}
+          push-to-registry: true
+      - name: Verify released digest with integration test
+        env:
+          RELEASE_DIGEST: ${{ steps.build_push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          image_ref="${IMAGE_NAME}@${RELEASE_DIGEST}"
+          docker pull "$image_ref"
+          docker tag "$image_ref" ops-status:published
+          printf 'Released image: `%s`\n' "$image_ref" >> "$GITHUB_STEP_SUMMARY"
+          OPS_IMAGE="$image_ref" bash scripts/integration.sh
+      - name: Re-scan the published digest
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ops-status:published
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

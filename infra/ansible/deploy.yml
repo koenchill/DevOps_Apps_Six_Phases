@@ -1,0 +1,239 @@
+---
+- name: Configure Amazon Linux host and deploy an approved Ops Status image
+  hosts: ops
+  become: true
+  vars_files:
+    - vault.yml
+  vars:
+    # Every value below can be overridden from inventory or group_vars through the
+    # matching *_override variable, because play vars outrank inventory variables.
+    ops_environment: "{{ ops_environment_override | default('lab') }}"
+    compose_version: v2.32.4
+    # Private hosts without internet egress should point this at an internal mirror
+    # (for example an S3 object reached through the VPC gateway endpoint).
+    compose_release: "{{ compose_release_override | default('https://github.com/docker/compose/releases/download/' ~ compose_version) }}"
+    project_dir: /opt/ops-status-compose
+    backup_s3_uri: "{{ backup_s3_uri_override | default('') }}"
+    # Full KMS key ARN (Terraform output kms_key_arn); the bucket policy rejects other keys.
+    backup_kms_key_id: "{{ backup_kms_key_id_override | default('') }}"
+    # Immutable digest references only: GHCR for the lab, a private ECR mirror for production.
+    allowed_image_pattern: '^(ghcr\.io|[0-9]{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com)/[^@]+@sha256:[0-9a-f]{64}$'
+    ops_require_auth: "{{ ops_environment != 'lab' }}"
+  handlers:
+    - name: Restart Docker daemon
+      ansible.builtin.systemd:
+        name: docker
+        state: restarted
+    - name: Reload systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: true
+  tasks:
+    - name: Validate non-secret deployment parameters
+      ansible.builtin.assert:
+        that:
+          - ansible_architecture == 'x86_64'
+          - compose_sha256 is match('^[0-9a-fA-F]{64}$')
+          - ops_image is match(allowed_image_pattern)
+          - ops_environment in ['lab', 'staging', 'prod']
+          - ops_environment == 'lab' or backup_s3_uri is match('^s3://')
+        fail_msg: >-
+          Check host architecture (x86_64), compose_sha256, an immutable GHCR or ECR
+          @sha256 ops_image, and that staging/prod set backup_s3_uri_override.
+
+    - name: Validate secret inputs without logging values
+      ansible.builtin.assert:
+        that:
+          - postgres_password is match('^[A-Za-z0-9]{16,}$')
+          - (ops_api_token | default('') == '') or (ops_api_token | length >= 24)
+          - (not ops_require_auth | bool) or (ops_api_token | default('') | length >= 24)
+        fail_msg: >-
+          postgres_password must be >=16 alphanumeric chars; ops_api_token must be >=24
+          chars, and is mandatory outside the lab so writes are never unauthenticated.
+      no_log: true
+
+    - name: Apply available OS security updates
+      ansible.builtin.dnf:
+        name: '*'
+        security: true
+        state: latest
+
+    - name: Install Docker and automatic security update daemon
+      ansible.builtin.dnf:
+        name:
+          - docker
+          - dnf-automatic
+        state: present
+
+    - name: Install the ECR credential helper for mirrored production images
+      ansible.builtin.dnf:
+        name: amazon-ecr-credential-helper
+        state: present
+      when: "'.dkr.ecr.' in ops_image"
+
+    - name: Ensure root Docker client configuration directory exists
+      ansible.builtin.file:
+        path: /root/.docker
+        state: directory
+        mode: '0700'
+      when: "'.dkr.ecr.' in ops_image"
+
+    - name: Authenticate Docker to ECR through the instance role
+      ansible.builtin.copy:
+        dest: /root/.docker/config.json
+        mode: '0600'
+        content: |
+          {"credHelpers": {"{{ ops_image.split('/')[0] }}": "ecr-login"}}
+      when: "'.dkr.ecr.' in ops_image"
+
+    - name: Configure unattended security updates
+      ansible.builtin.copy:
+        dest: /etc/dnf/automatic.conf
+        mode: '0644'
+        content: |
+          [commands]
+          upgrade_type = security
+          download_updates = yes
+          apply_updates = yes
+
+    - name: Enable unattended security update timer
+      ansible.builtin.systemd:
+        name: dnf-automatic.timer
+        state: started
+        enabled: true
+
+    - name: Ensure Docker configuration directory exists
+      ansible.builtin.file:
+        path: /etc/docker
+        state: directory
+        mode: '0755'
+
+    - name: Harden Docker daemon with log rotation and live-restore
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        mode: '0644'
+        content: |
+          {
+            "icc": false,
+            "live-restore": true,
+            "no-new-privileges": true,
+            "log-driver": "json-file",
+            "log-opts": {
+              "max-size": "10m",
+              "max-file": "3"
+            }
+          }
+      notify: Restart Docker daemon
+
+    - name: Enable Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Flush handlers before Compose operations
+      ansible.builtin.meta: flush_handlers
+
+    - name: Create the Docker CLI plugin directory
+      ansible.builtin.file:
+        path: /usr/local/lib/docker/cli-plugins
+        state: directory
+        mode: '0755'
+
+    - name: Install the verified Compose plugin
+      ansible.builtin.get_url:
+        url: "{{ compose_release }}/docker-compose-linux-x86_64"
+        dest: /usr/local/lib/docker/cli-plugins/docker-compose
+        checksum: "sha256:{{ compose_sha256 }}"
+        mode: '0755'
+
+    - name: Create deployment and scripts directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0750'
+      loop:
+        - "{{ project_dir }}"
+        - "{{ project_dir }}/scripts"
+        - "{{ project_dir }}/artifacts"
+
+    - name: Copy Compose definition and backup script
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: ../../compose.yaml, dest: "{{ project_dir }}/compose.yaml", mode: '0644' }
+        - { src: ../../scripts/backup.sh, dest: "{{ project_dir }}/scripts/backup.sh", mode: '0750' }
+
+    - name: Render private Compose environment
+      ansible.builtin.copy:
+        dest: "{{ project_dir }}/.env"
+        mode: '0600'
+        content: |
+          POSTGRES_PASSWORD={{ postgres_password }}
+          OPS_IMAGE={{ ops_image }}
+          OPS_API_TOKEN={{ ops_api_token | default('') }}
+          OPS_REQUIRE_AUTH={{ ops_require_auth | bool | lower }}
+      no_log: true
+
+    - name: Install automated daily PostgreSQL backup systemd unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ops-status-backup.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Ops Status PostgreSQL backup
+          After=docker.service
+
+          [Service]
+          Type=oneshot
+          WorkingDirectory={{ project_dir }}
+          Environment=BACKUP_S3_URI={{ backup_s3_uri }}
+          Environment=BACKUP_KMS_KEY_ID={{ backup_kms_key_id }}
+          ExecStart={{ project_dir }}/scripts/backup.sh
+      notify: Reload systemd daemon
+
+    - name: Install daily PostgreSQL backup systemd timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ops-status-backup.timer
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Run Ops Status PostgreSQL backup daily
+
+          [Timer]
+          OnCalendar=*-*-* 03:15:00 UTC
+          RandomizedDelaySec=15m
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      notify: Reload systemd daemon
+
+    - name: Flush systemd handlers
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable automated backup timer
+      ansible.builtin.systemd:
+        name: ops-status-backup.timer
+        state: started
+        enabled: true
+
+    - name: Start the Compose stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ project_dir }}"
+        pull: missing
+        remove_orphans: true
+        state: present
+
+    - name: Verify API liveness and readiness
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080{{ item }}"
+        status_code: 200
+      loop:
+        - /healthz
+        - /readyz
+      register: probe_result
+      until: probe_result.status == 200
+      retries: 20
+      delay: 3

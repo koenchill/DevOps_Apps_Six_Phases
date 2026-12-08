@@ -1,0 +1,21 @@
+# Accepted Checkov findings. Each skip is a documented risk acceptance; revisit at every
+# quarterly review and remove a skip as soon as its compensating control is in place.
+compact: true
+quiet: true
+skip-check:
+  # Manifests and the chart omit metadata.namespace on purpose; operators target -n ops / -n ops-prod.
+  - CKV_K8S_21
+  # Upstream Prometheus/Alertmanager/Grafana/PostgreSQL and the lab ops-status:local image are
+  # tag-pinned; production must mirror them to a private registry by digest (PRODUCTION_READINESS.md).
+  # The production API image is digest-pinned and enforced by gitops-starter validate.yml.
+  - CKV_K8S_43
+  # IfNotPresent is correct with digest-pinned images and is required for kind-loaded lab images.
+  - CKV_K8S_15
+  # Official postgres (999) and grafana (472) images need their built-in non-root UIDs.
+  - CKV_K8S_40
+  # Single-region lab/staging backup bucket: cross-region replication and event notifications
+  # are organization-level decisions (central backup account / EventBridge), not repo defaults.
+  - CKV_AWS_144
+  - CKV2_AWS_62
+  # The post-deploy probe calls the API on 127.0.0.1 inside the host; TLS terminates upstream.
+  - CKV2_ANSIBLE_1

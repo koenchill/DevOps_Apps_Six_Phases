@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ops-db-restrict-ingress
+  labels:
+    app: ops-db
+spec:
+  podSelector:
+    matchLabels:
+      app: ops-db
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ops-status
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: ops-status
+        - podSelector:
+            matchLabels:
+              app: ops-db-backup
+      ports:
+        - protocol: TCP
+          port: 5432
+  egress: []

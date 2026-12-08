@@ -1,0 +1,4 @@
+image:
+  repository: ghcr.io/YOUR-USERNAME/devops-ops-status-lab
+  digest: sha256:REPLACE_WITH_APPROVED_RELEASE_DIGEST
+readinessPath: /readyz

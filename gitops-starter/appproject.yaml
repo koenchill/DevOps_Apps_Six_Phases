@@ -1,0 +1,45 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ops-status
+  namespace: argocd
+spec:
+  description: Least-privilege GitOps project for the Ops Status API
+  sourceRepos:
+    - https://github.com/YOUR-USERNAME/devops-ops-status-gitops.git
+  destinations:
+    - namespace: ops
+      server: https://kubernetes.default.svc
+    - namespace: ops-prod
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: monitoring.coreos.com
+      kind: ServiceMonitor
+  orphanedResources:
+    warn: true
+  # Production changes sync only inside the approved change window (Mon-Thu 14:00-18:00 UTC).
+  # Lab syncs stay unrestricted so Phase 6 drills run at any time; emergency rollbacks can
+  # still be synced manually because manualSync is allowed.
+  syncWindows:
+    - kind: allow
+      schedule: '0 14 * * 1-4'
+      duration: 4h
+      applications:
+        - ops-status-prod
+      manualSync: true
+      timeZone: UTC

@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ops-status-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: ops-status
+  source:
+    repoURL: https://github.com/YOUR-USERNAME/devops-ops-status-gitops.git
+    targetRevision: main
+    path: chart
+    helm:
+      releaseName: ops-status
+      valueFiles:
+        - ../environments/prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ops-prod
+  syncPolicy:
+    # Keep automated sync disabled or gated by PR approvals + sync windows in production.
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

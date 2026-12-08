@@ -1,0 +1,32 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager.monitoring.svc.cluster.local:9093
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - 127.0.0.1:9090
+
+  - job_name: ops-status
+    # Scrape every API pod individually through the chart's headless Service.
+    # Scraping the ClusterIP Service would load-balance across replicas, so
+    # counters would jump between pods and rate() would report false resets.
+    dns_sd_configs:
+      - names:
+          - ops-status-metrics.ops.svc.cluster.local
+        type: A
+        port: 8080
+        refresh_interval: 15s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance

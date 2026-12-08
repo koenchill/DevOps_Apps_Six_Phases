@@ -1,0 +1,35 @@
+name: Validate deployment configuration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: gitops-validate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+      - name: Lint and render all environment overlays
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rendered
+          for env_file in environments/*.yaml; do
+            env_name=$(basename "$env_file" .yaml)
+            echo "Validating $env_file"
+            helm lint chart -f "$env_file"
+            helm template ops-status chart -n ops -f "$env_file" > "/tmp/rendered/${env_name}.yaml"
+            grep -Eq 'image: "ghcr\.io/[^@]+@sha256:[0-9a-f]{64}"' "/tmp/rendered/${env_name}.yaml"
+          done
+      - name: Scan rendered manifests with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: /tmp/rendered
+          severity: HIGH,CRITICAL
+          exit-code: '1'

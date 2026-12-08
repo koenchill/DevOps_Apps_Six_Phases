@@ -1,0 +1,49 @@
+replicaCount: 3
+
+image:
+  repository: ghcr.io/YOUR-USERNAME/devops-ops-status-lab
+  tag: ""
+  digest: sha256:REPLACE_WITH_APPROVED_RELEASE_DIGEST
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+readinessPath: /readyz
+
+auth:
+  secretName: ops-api-auth
+  key: token
+  protectReads: false
+  required: true
+
+headlessService:
+  enabled: true
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+
+networkPolicy:
+  enabled: true
+  # Replace with the private subnets of your managed database (for example RDS).
+  databaseCIDRs:
+    - 10.42.20.0/24
+
+podAntiAffinity:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

@@ -1,0 +1,19 @@
+# VPC-internal HTTPS (interface endpoints) is already allowed; list only extra CIDRs
+# such as a corporate egress proxy here. Repeating vpc_cidr creates a duplicate rule.
+region                = "us-east-1"
+environment           = "prod"
+owner                 = "platform-ops"
+ami_id                = "ami-0123456789abcdef0"
+instance_type         = "t3.medium"
+root_volume_size_gb   = 30
+enable_public_ip      = false
+enable_ssh            = false
+https_egress_cidrs    = []
+log_retention_days    = 365
+backup_retention_days = 30
+alarm_sns_topic_arn   = "arn:aws:sns:us-east-1:123456789012:ops-status-alerts"
+# Private host management and mirrored-image pulls without any internet route.
+enable_interface_endpoints = true
+enable_ecr_pull            = true
+# Central security logging bucket for S3 server access logs (AWS-0089 / CKV_AWS_18).
+access_log_bucket = "REPLACE-WITH-CENTRAL-ACCESS-LOG-BUCKET"

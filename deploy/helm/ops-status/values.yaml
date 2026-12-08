@@ -1,0 +1,103 @@
+replicaCount: 1
+nameOverride: ""
+
+image:
+  repository: ops-status
+  tag: local
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Lab defaults to Recreate with 1 replica so Phase 5/6 outage drills stay visible.
+# Override with values-prod.yaml for zero-downtime RollingUpdate in production.
+strategy:
+  type: Recreate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
+
+terminationGracePeriodSeconds: 30
+preStopSleepSeconds: 5
+shutdownDrainSeconds: 2
+# Upper bound the API waits for in-flight requests after draining; keep it below
+# terminationGracePeriodSeconds - preStopSleepSeconds - shutdownDrainSeconds.
+shutdownTimeoutSeconds: 10
+
+database:
+  secretName: ops-db
+  key: url
+
+auth:
+  secretName: ""
+  key: token
+  protectReads: false
+  # true makes the API refuse to start without a token (fail closed); keep false for lab drills.
+  required: false
+
+readinessPath: /readyz
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# The headless Service gives Prometheus one scrape target per pod (dns_sd_configs).
+headlessService:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+networkPolicy:
+  enabled: false
+  postgresPort: 5432
+  postgresPodLabels:
+    app: ops-db
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring
+  ingressNamespaceLabels: {}
+  # CIDRs of a managed PostgreSQL endpoint outside the cluster, for example RDS subnets.
+  databaseCIDRs: []
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: ops-status.example.internal
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  scrapeTimeout: 10s
+  labels: {}
+
+podAntiAffinity:
+  enabled: false
+
+topologySpreadConstraints: []
