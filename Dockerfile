@@ -1,4 +1,4 @@
-FROM python:3.12.9-slim AS builder
+FROM python:3.12.16-slim AS builder
 
 WORKDIR /build
 COPY requirements.txt .
@@ -6,7 +6,7 @@ RUN python -m venv /opt/venv && \
     /opt/venv/bin/pip install --no-cache-dir --upgrade pip==25.0.1 && \
     /opt/venv/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt
 
-FROM python:3.12.9-slim
+FROM python:3.12.16-slim
 
 ARG APP_VERSION=dev
 ARG GIT_SHA=unknown
