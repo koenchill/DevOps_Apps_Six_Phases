@@ -5,18 +5,39 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # requirements.txt pins these together with hashes; they must move as one PR.
+      psycopg:
+        patterns:
+          - "psycopg*"
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Keep the runtime on Python 3.12.x; take patch releases only.
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
   - package-ecosystem: terraform
     directory: /infra/terraform
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # AWS provider 6.x needs a reviewed migration (plan against real state first).
+      - dependency-name: "hashicorp/aws"
+        update-types:
+          - "version-update:semver-major"
