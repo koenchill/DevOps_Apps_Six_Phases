@@ -12,7 +12,7 @@ if [[ -n ${OPS_API_TOKEN:-} ]]; then
   auth_args=(--config "$auth_config")
 fi
 
-curl -fsS --retry 15 --retry-delay 2 --retry-connrefused --max-time 5 "$base/readyz" >/dev/null
+curl -fsS --retry 15 --retry-delay 2 --retry-connrefused --retry-all-errors --max-time 5 "$base/readyz" >/dev/null
 curl -fsS --max-time 5 "$base/healthz"
 curl -fsS --max-time 5 "$base/version"
 curl -fsSI --max-time 5 "$base/healthz" | grep -iq 'x-content-type-options: nosniff'

@@ -17,5 +17,5 @@ if [[ $OPS_IMAGE == "ops-ci:$$" ]]; then
   docker build -t "$OPS_IMAGE" .
   image_built=true
 fi
-docker compose up -d
+docker compose up -d --wait --wait-timeout 120
 bash scripts/smoke.sh "http://127.0.0.1:$OPS_HOST_PORT"
