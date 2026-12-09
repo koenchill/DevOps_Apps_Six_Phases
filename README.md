@@ -12,7 +12,7 @@
 ![Terraform](https://img.shields.io/badge/terraform-aws-844FBA?logo=terraform&logoColor=white)
 ![Argo CD](https://img.shields.io/badge/gitops-argo%20cd-EF7B4D?logo=argo&logoColor=white)
 
-[Architecture](#architecture) · [Phases](#phases) · [Start here](#start-here) · [Components](#components) · [Production readiness](#production-readiness)
+[Golden path](docs/golden-path.md) · [Architecture](#architecture) · [Phases](#phases) · [Start here](#start-here) · [Components](#components) · [Production readiness](#production-readiness)
 
 </div>
 
@@ -131,7 +131,7 @@ flowchart LR
     subgraph ci["Pull request gates"]
         direction TB
         lint["ruff, bandit,<br/>shellcheck, yamllint"]
-        test["pytest (15 tests)"]
+        test["unit tests (15)"]
         helm["helm lint + template<br/>lab and prod"]
         integ["Compose integration<br/>+ smoke test"]
         lint --> test --> helm --> integ
