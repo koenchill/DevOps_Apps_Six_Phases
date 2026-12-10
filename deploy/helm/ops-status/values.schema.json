@@ -95,6 +95,25 @@
         "required": { "type": "boolean" }
       }
     },
+    "externalSecrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "apiVersion": { "type": "string", "pattern": "^external-secrets\\.io/v1(beta1)?$" },
+        "refreshInterval": { "type": "string", "pattern": "^[0-9]+(s|m|h)$" },
+        "secretStoreRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "kind": { "type": "string", "enum": ["SecretStore", "ClusterSecretStore"] }
+          }
+        },
+        "databaseRemoteKey": { "type": "string" },
+        "authRemoteKey": { "type": "string" }
+      }
+    },
     "readinessPath": { "type": "string", "pattern": "^/" },
     "service": {
       "type": "object",

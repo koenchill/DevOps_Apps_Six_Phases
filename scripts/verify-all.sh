@@ -42,6 +42,14 @@ if command -v helm >/dev/null 2>&1; then
     echo "auth.required=true without auth.secretName must fail to render" >&2
     exit 1
   fi
+  if helm template bad deploy/helm/ops-status --set externalSecrets.enabled=true >/dev/null 2>&1; then
+    echo "externalSecrets.enabled=true without a store and remote key must fail to render" >&2
+    exit 1
+  fi
+  helm template ops-status deploy/helm/ops-status -n ops-prod -f deploy/helm/ops-status/values-prod.yaml \
+    --set externalSecrets.enabled=true --set externalSecrets.secretStoreRef.name=store \
+    --set externalSecrets.databaseRemoteKey=ops/db --set externalSecrets.authRemoteKey=ops/token \
+    | grep -q 'kind: ExternalSecret'
 fi
 
 if command -v trivy >/dev/null 2>&1; then
