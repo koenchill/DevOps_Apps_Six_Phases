@@ -39,7 +39,7 @@ jobs:
           terraform -chdir=infra/terraform fmt -check
           terraform -chdir=infra/terraform init -backend=false
           terraform -chdir=infra/terraform validate
-      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: Lint and render Helm chart (lab and prod values)
         run: |
           helm lint deploy/helm/ops-status
