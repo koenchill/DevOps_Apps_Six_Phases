@@ -40,6 +40,19 @@ auth:
   # true makes the API refuse to start without a token (fail closed); keep false for lab drills.
   required: false
 
+# Optional: create the database and token Secrets from AWS Secrets Manager, Vault or another
+# store through External Secrets Operator (the operator and a SecretStore must already exist).
+# Each remote key must hold the plain secret value. Rotation reaches pods through the mounted files.
+externalSecrets:
+  enabled: false
+  apiVersion: external-secrets.io/v1beta1
+  refreshInterval: 1h
+  secretStoreRef:
+    name: ""
+    kind: ClusterSecretStore
+  databaseRemoteKey: ""
+  authRemoteKey: ""
+
 readinessPath: /readyz
 
 service:

@@ -44,9 +44,9 @@ A pod has held 48 or more in-flight requests for 5 minutes. At 64 (`OPS_MAX_CONC
 1. Check whether traffic grew or requests got slower; slow database calls hold slots longer, so check `OpsApiHighLatencyP95` first.
 2. Add replicas (HPA `maxReplicas` or a manual scale) before raising the per-pod cap. Raise `OPS_MAX_CONCURRENT_REQUESTS` only with a matching memory limit increase.
 
-## Backup failure
+## OpsDbBackupStale
 
-No alert covers backups yet, because the jobs expose no metrics. Check them daily until one is added.
+No successful Kubernetes database backup for 36 hours. The alert reads `kube_cronjob_status_last_successful_time` from kube-state-metrics, so it only works where that is installed. EC2 backups are not covered; check them as below.
 
 1. Kubernetes: `kubectl -n ops get cronjob ops-db-backup` and `kubectl -n ops get jobs -l app=ops-db-backup`. A failed job keeps its pod for `kubectl logs`.
 2. EC2: `systemctl status ops-status-backup.service` and `journalctl -u ops-status-backup.service --since yesterday`.

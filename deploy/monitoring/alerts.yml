@@ -51,6 +51,17 @@ groups:
           description: Non-zero database error rate detected across readiness or check endpoints.
           runbook_url: docs/runbooks.md#opsapidatabaseerrors
 
+      # Needs kube-state-metrics (included in kube-prometheus-stack); without it this rule never fires.
+      - alert: OpsDbBackupStale
+        expr: time() - max(kube_cronjob_status_last_successful_time{cronjob="ops-db-backup"}) > 129600
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: No successful database backup in the last 36 hours
+          description: The ops-db-backup CronJob has not completed successfully for more than 36 hours (it runs daily).
+          runbook_url: docs/runbooks.md#opsdbbackupstale
+
       - alert: OpsApiSaturated
         expr: max(ops_in_flight_requests) >= 48
         for: 5m
