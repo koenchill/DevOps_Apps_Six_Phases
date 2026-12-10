@@ -1,0 +1,8 @@
+# Replace with your team handles and enable "Require review from Code Owners" on main.
+*                       @koenchill
+/infra/                 @koenchill
+/deploy/                @koenchill
+/.github/               @koenchill
+/gitops-starter/        @koenchill
+/Dockerfile             @koenchill
+/requirements.txt       @koenchill
